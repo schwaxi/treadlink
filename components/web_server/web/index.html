@@ -76,6 +76,35 @@ input:focus,select:focus{border-color:var(--accent)}
 .sim-banner{padding:8px 12px;border-radius:6px;font-size:0.78em;font-weight:600;text-align:center;margin-bottom:12px}
 .sim-banner.active{background:rgba(102,187,106,0.12);color:var(--green);border:1px solid rgba(102,187,106,0.25)}
 .sim-banner.inactive{background:var(--bg);color:var(--text-sec);border:1px solid var(--card-border)}
+/* --- Treadmill (big) view: toggle via button, ?big or #big --- */
+.view-toggle{display:block;margin:0 auto 12px;background:none;border:1px solid var(--card-border);border-radius:16px;color:var(--text-sec);font-size:0.75em;padding:5px 14px;cursor:pointer}
+.big-exit{display:none}
+body.big{max-width:none;position:fixed;top:0;left:0;right:0;bottom:0;min-height:0;overflow:hidden;padding:1.5vh 1.5vw 4vh;display:flex;flex-direction:column}
+#data-card{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tap-hint{text-align:center;font-size:0.65em;color:var(--text-sec);margin-top:8px;opacity:0.7}
+body.big .tap-hint{display:none}
+body.big>.card,body.big .header,body.big .version,body.big .view-toggle{display:none}
+body.big #status-card{display:flex;gap:4vw;align-items:center;justify-content:center;padding:0.6vh 2vw;margin-bottom:1.2vh;flex-shrink:0}
+body.big #status-card .conn-row{padding:0;gap:0.8vw}
+body.big #status-card .conn-label{flex:none;font-size:max(14px,2.2vh)}
+body.big #status-card .conn-status{font-size:max(13px,2vh)}
+body.big #status-card .conn-dot{width:max(10px,1.4vh);height:max(10px,1.4vh)}
+body.big #data-card{display:block;flex:1;min-height:0;margin:0;padding:1.2vh}
+body.big .data-grid{grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;height:100%;gap:1.2vh}
+body.big .data-cell{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0;min-height:0}
+body.big .data-val{font-size:min(14vh,10vw);font-size:min(14dvh,10vw);line-height:1}
+body.big .data-unit{font-size:min(3.6vh,2.5vw);font-size:min(3.6dvh,2.5vw);margin-top:0.8vh}
+body.big .data-source{font-size:min(2.4vh,1.7vw)}
+body.big .data-cell:nth-child(1){order:2}body.big .data-cell:nth-child(2){order:1}
+body.big .data-cell:nth-child(3){order:4}body.big .data-cell:nth-child(4){order:3}
+body.big .data-cell:nth-child(5){order:5}body.big .data-cell:nth-child(6){order:6}
+body.big .data-cell:nth-child(2) .data-val{color:var(--accent)}
+body.big .big-exit{display:block;position:fixed;top:1vh;right:1vw;width:44px;height:44px;border-radius:50%;border:1px solid var(--card-border);background:var(--card);color:var(--text-sec);font-size:20px;cursor:pointer;opacity:0.5;z-index:5}
+@media (orientation:portrait){
+  body.big .data-grid{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}
+  body.big .data-val{font-size:min(10vh,16vw);font-size:min(10dvh,16vw)}
+  body.big .data-unit{font-size:min(2.8vh,4.5vw);font-size:min(2.8dvh,4.5vw)}
+}
 </style>
 </head>
 <body>
@@ -85,8 +114,10 @@ input:focus,select:focus{border-color:var(--accent)}
   <h1>TreadLink</h1>
 </div>
 <div class="version">v1.0.0</div>
+<button class="view-toggle" onclick="setBigView(true, true)">&#x26F6; Laufband-Ansicht</button>
+<button class="big-exit" onclick="setBigView(false, true)" title="Normale Ansicht">&#x2715;</button>
 
-<div class="card">
+<div class="card" id="status-card">
   <div class="conn-row">
     <span class="conn-dot" id="dot-tm"></span>
     <span class="conn-label">Treadmill</span>
@@ -99,7 +130,7 @@ input:focus,select:focus{border-color:var(--accent)}
   </div>
 </div>
 
-<div class="card">
+<div class="card" id="data-card">
   <div class="data-grid">
     <div class="data-cell">
       <div class="data-val inactive" id="val-speed">--</div>
@@ -132,6 +163,7 @@ input:focus,select:focus{border-color:var(--accent)}
       <div class="data-source" id="src-stride"></div>
     </div>
   </div>
+  <div class="tap-hint">Tippen für Laufband-Ansicht</div>
 </div>
 
 <!-- Treadmill card: swaps between scan view and connected view -->
@@ -875,6 +907,33 @@ function simStop() {
 
 simSetupSlider();
 simUpdateBanner();
+
+// --- Treadmill (big) view ---
+function setBigView(on, fromUser) {
+  document.body.classList.toggle('big', on);
+  try { localStorage.setItem('treadlink-big', on ? '1' : '0'); } catch(e) {}
+  if (!fromUser) return;
+  try {
+    if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(()=>{});
+    } else if (!on && document.fullscreenElement) {
+      document.exitFullscreen().catch(()=>{});
+    }
+  } catch(e) {}
+}
+function initBigView() {
+  const q = location.search + location.hash;
+  let on = /[?#&]big\b/.test(q);
+  if (!on && !/[?#&]normal\b/.test(q)) {
+    try { on = localStorage.getItem('treadlink-big') === '1'; } catch(e) {}
+  }
+  setBigView(on, false);
+}
+initBigView();
+window.addEventListener('hashchange', initBigView);
+$('data-card').addEventListener('click', function() {
+  setBigView(!document.body.classList.contains('big'), true);
+});
 
 $('cfg-wifi-mode').addEventListener('change', toggleStaFields);
 loadConfig();
